@@ -9,9 +9,9 @@ export const metadata = {
 export default function RootLayout({ children }) {
   return (
     <html lang="en">
-      <body className="flex min-h-screen bg-slate-900 text-slate-100">
+      <body className="flex min-h-screen bg-slate-950 text-slate-100">
         <Sidebar />
-        <main className="flex-1 ml-64 p-8 overflow-auto">
+        <main className="flex-1 ml-60 p-8 min-h-screen">
           {children}
         </main>
       </body>

@@ -8,6 +8,10 @@ DATABASE_URL = os.getenv("DATABASE_URL", "/tmp/brand_os.db" if os.getenv("RAILWA
 APP_HOST = os.getenv("APP_HOST", "0.0.0.0")
 APP_PORT = int(os.getenv("APP_PORT", "8000"))
 
+GOOGLE_SHEET_ID = os.getenv("GOOGLE_SHEET_ID", "")
+REDDIT_USER_AGENT = os.getenv("REDDIT_USER_AGENT", "BrandAIOS/1.0 (sandal brand intelligence tool)")
+TRENDS_GEO = os.getenv("TRENDS_GEO", "IN")
+
 BRAND_CONTEXT = {
     "category": "comfort sandals",
     "market": "India",

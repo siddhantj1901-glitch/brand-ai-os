@@ -2,6 +2,7 @@ import json
 from database.db import insert_row
 from utils.logger import get_logger
 from utils.helpers import build_agent_response
+from utils.data_sources import fetch_google_sheet
 
 logger = get_logger("supplier_sourcing_agent")
 
@@ -76,25 +77,47 @@ SUPPLIER_DATA = [
 def run() -> dict:
     logger.info("Running Supplier Sourcing Agent...")
 
-    for supplier in SUPPLIER_DATA:
+    sheet_data = fetch_google_sheet()
+    suppliers = SUPPLIER_DATA.copy()
+    using_sheet = False
+
+    if sheet_data.get("status") == "live" and sheet_data.get("data"):
+        try:
+            custom = []
+            for row in sheet_data["data"]:
+                if row.get("supplier_name"):
+                    custom.append({
+                        "supplier_name": row.get("supplier_name", ""),
+                        "location": row.get("location", ""),
+                        "cluster": row.get("cluster", ""),
+                        "moq": int(row.get("moq", 0)),
+                        "estimated_price_per_unit": float(row.get("estimated_price_per_unit", 0)),
+                        "lead_time_days": int(row.get("lead_time_days", 0)),
+                        "materials": row.get("materials", ""),
+                        "specialization": row.get("specialization", ""),
+                        "contact_info": row.get("contact_info", ""),
+                        "rating": float(row.get("rating", 0)),
+                        "notes": row.get("notes", "")
+                    })
+            if custom:
+                suppliers = custom
+                using_sheet = True
+                logger.info(f"Using {len(suppliers)} suppliers from Google Sheet")
+        except Exception as e:
+            logger.warning(f"Could not parse sheet supplier data: {e}")
+
+    for supplier in suppliers:
         insert_row("suppliers", supplier)
 
-    recommended = min(SUPPLIER_DATA, key=lambda x: x["estimated_price_per_unit"] / x["rating"])
-
-    cluster_summary = {
-        "Agra": "Largest footwear cluster, 5000+ units, strong EVA/rubber ecosystem",
-        "Chennai/Ambur": "Premium quality, better ergonomics, export-oriented factories",
-        "Kolhapur": "Artisanal leather, heritage appeal, lower MOQ",
-        "Kanpur": "High-volume PU/leather, best for scale",
-        "Jodhpur/Rajasthan": "Ethnic designs, unique materials, sustainable options"
-    }
+    recommended = min(suppliers, key=lambda x: x["estimated_price_per_unit"] / max(x["rating"], 0.1))
 
     output = {
-        "total_suppliers_identified": len(SUPPLIER_DATA),
+        "total_suppliers_identified": len(suppliers),
         "recommended_supplier": recommended["supplier_name"],
         "recommended_reason": "Best price-to-quality ratio for MVP launch",
-        "cluster_overview": cluster_summary,
-        "suppliers": SUPPLIER_DATA,
+        "using_live_sheet": using_sheet,
+        "sheet_status": sheet_data.get("status"),
+        "suppliers": suppliers,
         "sourcing_strategy": [
             "Start with Chennai Comfort Footwear for first 300-unit trial run",
             "Negotiate 60-day payment terms after first order",

@@ -1,7 +1,8 @@
 import json
-from database.db import insert_row, fetch_latest
+from database.db import insert_row
 from utils.logger import get_logger
 from utils.helpers import build_agent_response
+from utils.data_sources import fetch_google_trends, fetch_reddit_posts
 from config import BRAND_CONTEXT
 
 logger = get_logger("product_research_agent")
@@ -25,8 +26,16 @@ SAMPLE_MARKET_DATA = [
 ]
 
 def run() -> dict:
-    logger.info("Running Product Research Agent...")
+    logger.info("Running Product Research Agent (with live data)...")
 
+    # Fetch live data
+    trends_data = fetch_google_trends(
+        ["comfort sandals", "sandals india", "arch support sandals", "casual sandals"],
+        geo="IN"
+    )
+    reddit_data = fetch_reddit_posts("sandals india comfort", limit=20)
+
+    # Process sample competitor data
     pain_points = {}
     positives = {}
     price_points = []
@@ -38,8 +47,12 @@ def run() -> dict:
         for p in product["positives"]:
             positives[p] = positives.get(p, 0) + 1
 
+    # Merge Reddit pain points
+    for rp in reddit_data.get("pain_points", []):
+        pain_points[rp] = pain_points.get(rp, 0) + 2  # Weight reddit higher
+
     avg_price = sum(price_points) / len(price_points)
-    top_pain_points = sorted(pain_points.items(), key=lambda x: x[1], reverse=True)[:5]
+    top_pain_points = sorted(pain_points.items(), key=lambda x: x[1], reverse=True)[:6]
     top_positives = sorted(positives.items(), key=lambda x: x[1], reverse=True)[:5]
 
     gap_analysis = [
@@ -49,6 +62,9 @@ def run() -> dict:
         "Office-to-casual versatility gap in ₹999–₹1799 range",
         "Premium feel at accessible price is absent"
     ]
+
+    # Add trending queries as market signals
+    trending_searches = [r["query"] for r in trends_data.get("related_rising", [])[:3]]
 
     recommended_product = {
         "concept": "Everyday Comfort Sandal — arch-supported, breathable, office-to-casual",
@@ -91,7 +107,16 @@ def run() -> dict:
         "top_positives": top_positives,
         "market_gap": gap_analysis,
         "avg_competitor_price": round(avg_price, 0),
-        "products_analyzed": len(SAMPLE_MARKET_DATA)
+        "products_analyzed": len(SAMPLE_MARKET_DATA),
+        "live_data": {
+            "google_trends": trends_data,
+            "reddit": reddit_data,
+            "trending_searches": trending_searches,
+            "data_sources_status": {
+                "google_trends": trends_data.get("status", "unknown"),
+                "reddit": reddit_data.get("status", "unknown")
+            }
+        }
     }
 
     logger.info("Product Research Agent completed.")

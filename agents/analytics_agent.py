@@ -1,11 +1,15 @@
 from database.db import insert_row
 from utils.logger import get_logger
-from utils.helpers import build_agent_response, format_inr
+from utils.helpers import build_agent_response
+from utils.data_sources import fetch_google_sheet, fetch_inr_rate
 
 logger = get_logger("analytics_agent")
 
 def run() -> dict:
     logger.info("Running Analytics Agent...")
+
+    sheet_data = fetch_google_sheet()
+    inr_data = fetch_inr_rate()
 
     metrics = [
         {"metric_name": "Gross Margin", "metric_value": 42.3, "metric_unit": "%", "category": "profitability", "period": "projected", "notes": "Based on mid-SKU at ₹1499"},
@@ -18,6 +22,7 @@ def run() -> dict:
         {"metric_name": "Repeat Purchase Rate Target", "metric_value": 25, "metric_unit": "%", "category": "retention", "period": "month_6", "notes": "D2C footwear benchmark"},
         {"metric_name": "LTV:CAC Target Ratio", "metric_value": 3.0, "metric_unit": "ratio", "category": "unit_economics", "period": "year_1", "notes": "Minimum healthy ratio"},
         {"metric_name": "Month 6 GMV Target", "metric_value": 5000000, "metric_unit": "INR", "category": "revenue", "period": "month_6", "notes": "5 lakh GMV milestone"},
+        {"metric_name": "USD/INR Rate", "metric_value": inr_data.get("usd_to_inr", 83.5), "metric_unit": "INR", "category": "macro", "period": "live", "notes": f"Source: {inr_data.get('status')} — {inr_data.get('date', '')}"},
     ]
 
     for metric in metrics:
@@ -32,21 +37,14 @@ def run() -> dict:
         {"month": "Month 6", "orders": 1500, "gmv": 2025000, "gross_profit": 856575},
     ]
 
-    cost_breakdown = [
-        {"component": "Manufacturing", "amount": 320, "percent": 37.6},
-        {"component": "Packaging", "amount": 45, "percent": 5.3},
-        {"component": "Shipping", "amount": 65, "percent": 7.6},
-        {"component": "Platform Fee", "amount": 30, "percent": 3.5},
-        {"component": "Payment Processing", "amount": 30, "percent": 3.5},
-        {"component": "Returns Provision", "amount": 45, "percent": 5.3},
-        {"component": "Marketing CAC", "amount": 180, "percent": 21.2},
-        {"component": "Gross Profit", "amount": 784, "percent": 16.0},
-    ]
-
     output = {
         "key_metrics": metrics,
         "revenue_projections": revenue_projections,
-        "cost_breakdown": cost_breakdown,
+        "live_data": {
+            "inr_rate": inr_data,
+            "sheet_status": sheet_data.get("status"),
+            "sheet_rows": sheet_data.get("row_count", 0)
+        },
         "health_indicators": {
             "unit_economics": "Healthy — mid-SKU contributes ₹634 gross profit per unit pre-CAC",
             "cac_payback": "1.2 orders to recover CAC — efficient for D2C",

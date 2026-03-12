@@ -2,6 +2,7 @@ import json
 from database.db import insert_row
 from utils.logger import get_logger
 from utils.helpers import build_agent_response
+from utils.data_sources import fetch_google_trends, fetch_reddit_posts
 
 logger = get_logger("marketing_agent")
 
@@ -60,10 +61,27 @@ SEGMENTS = [
 ]
 
 def run() -> dict:
-    logger.info("Running Marketing Agent...")
+    logger.info("Running Marketing Agent (with live trends)...")
+
+    trends_data = fetch_google_trends(
+        ["sandals india", "comfort footwear", "lifestyle sandals", "work sandals"],
+        geo="IN"
+    )
+    reddit_data = fetch_reddit_posts("fashion india sandals", subreddit="india", limit=15)
 
     for strategy in MARKETING_STRATEGIES:
         insert_row("marketing_strategies", strategy)
+
+    # Build trend-informed content ideas
+    rising_queries = trends_data.get("related_rising", [])
+    trend_content_ideas = [r["query"] for r in rising_queries[:5]] if rising_queries else [
+        "best sandals for office india",
+        "comfortable sandals under 1500",
+        "arch support sandals india"
+    ]
+
+    top_regions = trends_data.get("top_regions", [])
+    target_cities = [r["region"] for r in top_regions[:3]] if top_regions else ["Maharashtra", "Karnataka", "Delhi"]
 
     launch_plan = {
         "phase_1_pre_launch": {
@@ -102,12 +120,13 @@ def run() -> dict:
         "campaigns": MARKETING_STRATEGIES,
         "launch_plan": launch_plan,
         "channel_priority": ["Instagram Reels", "Meta Ads", "Google Shopping", "WhatsApp Referral"],
-        "content_calendar_themes": [
-            "Monday: Product feature spotlight",
-            "Wednesday: Customer story / UGC",
-            "Friday: Lifestyle/OOTD content",
-            "Weekend: Comfort tip or behind-the-scenes"
-        ],
+        "live_data": {
+            "trending_content_ideas": trend_content_ideas,
+            "high_demand_regions": target_cities,
+            "google_trends_status": trends_data.get("status"),
+            "reddit_insights": reddit_data.get("positives", [])[:3],
+            "interest_scores": trends_data.get("interest_over_time", {})
+        },
         "kpis": {
             "month_1_target": {"orders": 200, "revenue_inr": 300000, "cac_target": 200},
             "month_3_target": {"orders": 800, "revenue_inr": 1200000, "cac_target": 160}
