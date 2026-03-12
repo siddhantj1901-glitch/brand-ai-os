@@ -1,0 +1,10 @@
+venv/
+__pycache__/
+*.pyc
+*.pyo
+.env
+database/brand_os.db
+node_modules/
+.next/
+*.log
+.DS_Store
